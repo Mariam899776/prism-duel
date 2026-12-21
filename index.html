@@ -160,6 +160,7 @@ canvas{display:block;border-radius:20px;background:rgba(10,12,22,.72);box-shadow
     </div>
     <button class="btn primary" id="btnCopy">Copy link</button>
     <button class="btn ghost" id="btnShare" style="display:none">Share the link</button>
+    <button class="btn ghost" id="btnRetry" style="display:none">Reconnect</button>
     <div class="status" id="lobbyStatus">Connecting…</div>
     <button class="btn ghost" id="btnLeave">Back</button>
   </section>
@@ -687,6 +688,13 @@ async function joinRoom(code){
   client.subscribe(Net.topic,{qos:0});
   Net.connected=true;
   setStatus('lobbyStatus','Waiting for your friend to open the link…');
+  document.getElementById('btnRetry').style.display='none';
+  var waitToken=Net.waitToken=(Net.waitToken||0)+1;
+  setTimeout(function(){
+    if(Net.waitToken!==waitToken||Net.peer||!inLobby()) return;
+    setStatus('lobbyStatus','Still waiting. Check that your friend opened this exact link, then reconnect.',true);
+    document.getElementById('btnRetry').style.display='block';
+  },12000);
   Net.send({t:'hi',id:Net.id});
   clearInterval(Net.hiTimer);
   Net.hiTimer=setInterval(function(){
@@ -793,6 +801,10 @@ function bind(){
       b.textContent=ok?'Link copied':'Copy failed';
       setTimeout(function(){ b.textContent='Copy link'; },1800);
     });
+  });
+  document.getElementById('btnRetry').addEventListener('click',function(){
+    document.getElementById('btnRetry').style.display='none';
+    joinRoom(Net.code);
   });
   var shareBtn=document.getElementById('btnShare');
   if(navigator.share){ shareBtn.style.display='block'; }
