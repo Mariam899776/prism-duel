@@ -90,12 +90,23 @@ canvas{display:block;border-radius:20px;background:rgba(10,12,22,.72);box-shadow
   font-size:30px;font-weight:900;color:#fff;text-shadow:0 0 22px rgba(255,183,3,.9),0 4px 18px rgba(0,0,0,.6);
   opacity:0;transition:none;letter-spacing:-.01em;white-space:nowrap
 }
-.combo.show{animation:pop .9s ease-out forwards}
-@keyframes pop{
+.combo.show{animation:pop .9s ease-out forwards}@keyframes pop{
   0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}
   22%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
   60%{opacity:1;transform:translate(-50%,-60%) scale(1)}
   100%{opacity:0;transform:translate(-50%,-105%) scale(.94)}
+}
+.count{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-size:clamp(64px,20vw,92px);font-weight:900;color:#fff;opacity:0;pointer-events:none;
+  letter-spacing:-.02em;text-shadow:0 0 42px rgba(46,230,168,.75),0 10px 30px rgba(0,0,0,.65)
+}
+.count.show{animation:cpop .66s ease-out forwards}
+@keyframes cpop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}
+  25%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+  70%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.38)}
 }
 .result-title{font-size:clamp(34px,11vw,52px);font-weight:900;margin:0;letter-spacing:-.02em}
 .result-title.win{background:linear-gradient(100deg,#2ee6a8,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -148,6 +159,7 @@ canvas{display:block;border-radius:20px;background:rgba(10,12,22,.72);box-shadow
       <div class="code" id="lobbyCode">----</div>
     </div>
     <button class="btn primary" id="btnCopy">Copy link</button>
+    <button class="btn ghost" id="btnShare" style="display:none">Share the link</button>
     <div class="status" id="lobbyStatus">Connecting…</div>
     <button class="btn ghost" id="btnLeave">Back</button>
   </section>
@@ -162,6 +174,7 @@ canvas{display:block;border-radius:20px;background:rgba(10,12,22,.72);box-shadow
     <div id="boardWrap">
       <canvas id="board" width="360" height="360"></canvas>
       <div class="combo" id="combo"></div>
+      <div class="count" id="count"></div>
     </div>
     <div class="hint" id="gameHint">Swap two neighbours to line up three or more.</div>
   </section>
@@ -269,7 +282,7 @@ function hasMove(){
 }
 
 /* ---------- game state ---------- */
-var G={mode:'solo',running:false,busy:false,score:0,timeLeft:DURATION,seed:1,rng:null,over:true,sound:true,startedAt:0};
+var G={mode:'solo',running:false,busy:false,score:0,timeLeft:DURATION,seed:1,rng:null,over:true,sound:true,startedAt:0,counting:false,roundToken:0};
 var sel=null, dragStart=null;
 
 /* ---------- rendering ---------- */
@@ -520,7 +533,9 @@ async function trySwap(r1,c1,r2,c2){
 function startRound(seed,mode){
   G.mode=mode; G.seed=seed; G.rng=mulberry32(seed);
   grid=newGrid(G.rng);
-  G.score=0; G.timeLeft=DURATION; G.running=true; G.busy=false; G.over=false;
+  G.score=0; G.timeLeft=DURATION; G.running=false; G.busy=false; G.over=false; G.counting=true;
+  G.roundToken=(G.roundToken||0)+1;
+  var token=G.roundToken;
   Net.peerScore=0; Net.myEnd=null; Net.theirEnd=null; Net.rematchMe=false; Net.rematchThem=false;
   sel=null; dragStart=null;
   show('game');
@@ -528,17 +543,33 @@ function startRound(seed,mode){
   document.getElementById('themLbl').textContent=(mode==='duel'?'Opponent':'Best');
   document.getElementById('gameHint').textContent=(mode==='duel'?'Both boards are identical. Swap two neighbours to line up three or more.':'Swap two neighbours to line up three or more.');
   updateScoreUI();
+  document.getElementById('timeVal').textContent=String(DURATION);
+  clearInterval(tickId);
   var r,c;
   for(r=0;r<ROWS;r++){ for(c=0;c<COLS;c++){ var t=grid[r][c]; t.oy=-(ROWS-r)*CELL; tw(t,{oy:0},380+(ROWS-r)*22,easeOut); } }
-  G.startedAt=Date.now();
-  clearInterval(tickId);
-  tickId=setInterval(tick,150);
-  tick();
-  setTimeout(function(){ if(G.running&&!hasMove()){ shuffleBoard(); } },420);
   if(mode==='solo'){
     var best=parseInt(localStorage.getItem('prism-duel-best')||'0',10);
     document.getElementById('scoreThem').textContent=best||0;
   }
+  var seq=['3','2','1','GO'], i=0, cel=document.getElementById('count');
+  (function step(){
+    if(G.roundToken!==token) return;
+    if(i<seq.length){
+      cel.textContent=seq[i];
+      cel.classList.remove('show'); void cel.offsetWidth; cel.classList.add('show');
+      if(i===3){ blip(7); }
+      i++;
+      setTimeout(step, i===4?480:680);
+    } else {
+      cel.classList.remove('show');
+      if(G.roundToken!==token) return;
+      G.counting=false; G.running=true; G.over=false;
+      G.startedAt=Date.now();
+      tickId=setInterval(tick,150);
+      tick();
+      if(!hasMove()){ shuffleBoard(); }
+    }
+  })();
 }
 function tick(){
   if(!G.running) return;
@@ -706,6 +737,7 @@ function startDuel(){
   setTimeout(function(){ Net.starting=false; startRound(seed,'duel'); },180);
 }
 function leaveRoom(){
+  G.roundToken=(G.roundToken||0)+1; G.running=false; G.counting=false;
   Net.send({t:'bye',id:Net.id});
   clearInterval(Net.hiTimer);
   if(Net.client){ try{ Net.client.end(true); }catch(e){} }
@@ -761,6 +793,13 @@ function bind(){
       b.textContent=ok?'Link copied':'Copy failed';
       setTimeout(function(){ b.textContent='Copy link'; },1800);
     });
+  });
+  var shareBtn=document.getElementById('btnShare');
+  if(navigator.share){ shareBtn.style.display='block'; }
+  shareBtn.addEventListener('click',function(){
+    try{
+      navigator.share({title:'Prism Duel',text:'Play Prism Duel with me: same board, ninety seconds, highest score wins.',url:linkFor(Net.code)});
+    }catch(e){}
   });
   document.getElementById('btnLeave').addEventListener('click',function(){
     leaveRoom(); show('home'); setStatus('homeStatus','');
