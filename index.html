@@ -415,7 +415,7 @@ function show(id){
 function updateScoreUI(){
   document.getElementById('scoreYou').textContent=G.score;
   var t=document.getElementById('scoreThem');
-  if(G.mode==='duel'){ t.textContent=Net.peerScore||0; } else { t.textContent='-'; }
+  if(G.mode==='duel'){ t.textContent=Net.peerScore||0; } else { t.textContent=String(parseInt(localStorage.getItem('prism-duel-best')||'0',10)); }
   var mine=Math.max(1,G.score), theirs=Math.max(1,Net.peerScore||0);
   document.getElementById('barYou').style.flexGrow=String(mine);
   document.getElementById('barThem').style.flexGrow=String(G.mode==='duel'?theirs:1);
@@ -524,6 +524,7 @@ function startRound(seed,mode){
   Net.peerScore=0; Net.myEnd=null; Net.theirEnd=null; Net.rematchMe=false; Net.rematchThem=false;
   sel=null; dragStart=null;
   show('game');
+  document.getElementById('bars').style.display=(mode==='duel'?'flex':'none');
   document.getElementById('themLbl').textContent=(mode==='duel'?'Opponent':'Best');
   document.getElementById('gameHint').textContent=(mode==='duel'?'Both boards are identical. Swap two neighbours to line up three or more.':'Swap two neighbours to line up three or more.');
   updateScoreUI();
@@ -629,7 +630,7 @@ async function connectBroker(){
   if(!ok) return null;
   for(var i=0;i<BROKERS.length;i++){
     var c=await tryBroker(BROKERS[i]);
-    if(c) return c;
+    if(c){ Net.broker=BROKERS[i]; return c; }
   }
   return null;
 }
@@ -666,6 +667,10 @@ async function joinRoom(code){
     }
   },1300);
 }
+function inLobby(){
+  var el=document.getElementById('screen-lobby');
+  return !!(el&&el.classList.contains('active'));
+}
 function onNetMessage(raw){
   var m; try{ m=JSON.parse(raw); }catch(e){ return; }
   if(!m||!m.t||m.id===Net.id) return;
@@ -673,8 +678,8 @@ function onNetMessage(raw){
     var first=!Net.peer;
     Net.peer=m.id; Net.lastPeer=Date.now();
     Net.isHost=String(Net.id)<String(Net.peer);
-    if(first&&!G.running&&!G.over){
-      if(document.getElementById('screen-lobby').classList.contains('active')) setStatus('lobbyStatus','Friend connected - starting…');
+    if(first&&inLobby()){
+      setStatus('lobbyStatus','Friend connected - starting…');
       if(Net.isHost) startDuel();
     }
   } else if(m.t==='start'){
