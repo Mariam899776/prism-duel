@@ -1,47 +1,8 @@
-Mariam899776
-prism-duel
-Type / to search
-Repository navigation
-Code
-Issues
-Pull requests
-Agents
-Actions
-Projects
-Wiki
-Security and quality
-Insights
-Settings
-Files
-main
-t
-T
-lib
-game.ts
-README.md
-index.html
-Breadcrumbs
-prism-duel
-/lib/
-Directory actions
-Add file
-Add file
-More options
-Latest commit
-Mariam899776
-Add game logic and utility functions in game.ts
-13508c2
- · 
-History
-History
-Folders and files
-Name	Last commit message	Last commit date
-
-parent directory
-..
-
-
-game.ts
-	
-Add game logic and utility functions in game.ts
-	
+node_modules
+.next
+out
+.env
+.env.local
+*.log
+.DS_Store
+.vercel
